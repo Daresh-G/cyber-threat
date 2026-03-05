@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SafeScan — AI Hidden Camera Detector</title>
+    <meta name="description" content="SafeScan uses advanced AI and optical analysis to detect hidden cameras in real-time, protecting your privacy and safety.">
+    <meta name="keywords" content="hidden camera detector, privacy, safety, AI detection, camera scanner">
+    <meta name="theme-color" content="#0a0a1a">
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- TensorFlow.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- ==================== SPLASH SCREEN ==================== -->
+    <div id="splashScreen" class="splash-screen">
+        <div class="splash-content">
+            <div class="splash-logo">
+                <div class="shield-icon">
+                    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M32 4L6 16v16c0 14.4 11.1 27.8 26 32 14.9-4.2 26-17.6 26-32V16L32 4z" fill="url(#shieldGrad)" stroke="url(#shieldStroke)" stroke-width="2"/>
+                        <circle cx="32" cy="30" r="10" fill="none" stroke="#fff" stroke-width="2.5" opacity="0.9"/>
+                        <circle cx="32" cy="30" r="4" fill="#fff" opacity="0.9"/>
+                        <path d="M32 18v-3M32 45v-3M20 30h-3M47 30h-3" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+                        <defs>
+                            <linearGradient id="shieldGrad" x1="6" y1="4" x2="58" y2="52">
+                                <stop offset="0%" stop-color="#6366f1"/>
+                                <stop offset="100%" stop-color="#8b5cf6"/>
+                            </linearGradient>
+                            <linearGradient id="shieldStroke" x1="6" y1="4" x2="58" y2="52">
+                                <stop offset="0%" stop-color="#818cf8"/>
+                                <stop offset="100%" stop-color="#a78bfa"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <div class="splash-pulse"></div>
+            </div>
+            <h1 class="splash-title">SafeScan</h1>
+            <p class="splash-subtitle">AI-Powered Hidden Camera Detector</p>
+            <div class="splash-loader">
+                <div class="loader-bar"></div>
+            </div>
+            <p class="splash-status" id="splashStatus">Initializing security engine...</p>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APPLICATION ==================== -->
+    <div id="app" class="app hidden">
+
+        <!-- ===== HEADER / NAVBAR ===== -->
+        <header class="navbar" id="navbar">
+            <div class="navbar-inner">
+                <div class="navbar-brand">
+                    <div class="brand-icon">
+                        <svg viewBox="0 0 32 32" fill="none"><path d="M16 2L3 8v8c0 7.2 5.55 13.9 13 16 7.45-2.1 13-8.8 13-16V8L16 2z" fill="url(#navShield)"/><circle cx="16" cy="15" r="5" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="16" cy="15" r="2" fill="#fff"/><defs><linearGradient id="navShield" x1="3" y1="2" x2="29" y2="26"><stop offset="0%" stop-color="#6366f1"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient></defs></svg>
+                    </div>
+                    <span class="brand-text">SafeScan</span>
+                    <span class="brand-badge">AI</span>
+                </div>
+                <nav class="navbar-actions">
+                    <button class="nav-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+                        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+                        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+                    </button>
+                    <button class="nav-btn" id="settingsBtn" aria-label="Settings" title="Settings">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <!-- ===== MAIN CONTENT ===== -->
+        <main class="main-content">
+
+            <!-- ===== SCANNER VIEW ===== -->
+            <section id="scannerView" class="view active">
+                <div class="scanner-container">
+                    <!-- Camera Feed -->
+                    <div class="camera-wrapper" id="cameraWrapper">
+                        <video id="cameraFeed" autoplay playsinline muted></video>
+                        <canvas id="analysisCanvas" class="analysis-canvas"></canvas>
+
+                        <!-- Scanning Overlay -->
+                        <div class="scan-overlay" id="scanOverlay">
+                            <div class="scan-corners">
+                                <span class="corner tl"></span>
+                                <span class="corner tr"></span>
+                                <span class="corner bl"></span>
+                                <span class="corner br"></span>
+                            </div>
+                            <div class="scan-line" id="scanLine"></div>
+                            <div class="scan-grid"></div>
+                        </div>
+
+                        <!-- Radar Animation -->
+                        <div class="radar-overlay" id="radarOverlay">
+                            <div class="radar-ring r1"></div>
+                            <div class="radar-ring r2"></div>
+                            <div class="radar-ring r3"></div>
+                            <div class="radar-sweep"></div>
+                            <div class="radar-center"></div>
+                        </div>
+
+                        <!-- Detection Markers -->
+                        <div class="detection-markers" id="detectionMarkers"></div>
+
+                        <!-- Camera Status -->
+                        <div class="camera-status" id="cameraStatus">
+                            <div class="status-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                            </div>
+                            <p>Tap "Start Scan" to activate camera</p>
+                        </div>
+                    </div>
+
+                    <!-- Scanner Controls -->
+                    <div class="scanner-controls">
+                        <!-- Status Dashboard -->
+                        <div class="status-dashboard">
+                            <div class="status-card" id="threatLevel">
+                                <div class="status-label">Threat Level</div>
+                                <div class="status-value safe">
+                                    <span class="status-dot"></span>
+                                    <span id="threatText">Safe</span>
+                                </div>
+                            </div>
+                            <div class="status-card">
+                                <div class="status-label">Confidence</div>
+                                <div class="status-value">
+                                    <span id="confidenceValue">0</span>%
+                                </div>
+                            </div>
+                            <div class="status-card">
+                                <div class="status-label">Objects</div>
+                                <div class="status-value">
+                                    <span id="objectCount">0</span>
+                                </div>
+                            </div>
+                            <div class="status-card">
+                                <div class="status-label">Reflections</div>
+                                <div class="status-value">
+                                    <span id="reflectionCount">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- AI Model Status -->
+                        <div class="ai-status-bar" id="aiStatusBar">
+                            <div class="ai-chip">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 2a4 4 0 014 4v1h2a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2h2V6a4 4 0 014-4z"/><circle cx="9" cy="14" r="1.5" fill="currentColor"/><circle cx="15" cy="14" r="1.5" fill="currentColor"/></svg>
+                                <span id="aiModelStatus">AI Model: Loading...</span>
+                            </div>
+                            <div class="ai-progress" id="aiProgress">
+                                <div class="ai-progress-bar" id="aiProgressBar"></div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="action-buttons">
+                            <button class="btn btn-primary btn-lg" id="scanBtn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                                <span id="scanBtnText">Start Scan</span>
+                            </button>
+                            <button class="btn btn-secondary" id="captureBtn" disabled>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                <span>Capture</span>
+                            </button>
+                            <button class="btn btn-danger" id="sosBtn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                <span>SOS</span>
+                            </button>
+                        </div>
+
+                        <!-- Detection Log -->
+                        <div class="detection-log" id="detectionLog">
+                            <div class="log-header">
+                                <h3>Live Detection Feed</h3>
+                                <button class="btn-icon" id="clearLogBtn" title="Clear log">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                                </button>
+                            </div>
+                            <div class="log-entries" id="logEntries">
+                                <div class="log-entry log-info">
+                                    <span class="log-time">--:--:--</span>
+                                    <span class="log-msg">Ready to scan. Tap Start Scan to begin.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== HISTORY VIEW ===== -->
+            <section id="historyView" class="view">
+                <div class="view-header">
+                    <h2>Scan History</h2>
+                    <button class="btn btn-sm btn-outline" id="clearHistoryBtn">Clear All</button>
+                </div>
+                <div class="history-stats">
+                    <div class="stat-card">
+                        <div class="stat-number" id="totalScans">0</div>
+                        <div class="stat-label">Total Scans</div>
+                    </div>
+                    <div class="stat-card threat">
+                        <div class="stat-number" id="threatsDetected">0</div>
+                        <div class="stat-label">Threats Found</div>
+                    </div>
+                    <div class="stat-card safe">
+                        <div class="stat-number" id="safeScans">0</div>
+                        <div class="stat-label">Safe Scans</div>
+                    </div>
+                </div>
+                <div class="history-list" id="historyList">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <p>No scan history yet</p>
+                        <span>Start scanning to build your history</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== EMERGENCY CONTACTS VIEW ===== -->
+            <section id="contactsView" class="view">
+                <div class="view-header">
+                    <h2>Emergency Contacts</h2>
+                    <button class="btn btn-sm btn-primary" id="addContactBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Add Contact
+                    </button>
+                </div>
+                <div class="contacts-list" id="contactsList">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+                        <p>No emergency contacts added</p>
+                        <span>Add trusted contacts for SOS alerts</span>
+                    </div>
+                </div>
+                <div class="info-card">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                    <p>Emergency contacts will receive an SMS with your location and evidence when you trigger the SOS alert. All data is stored locally on your device.</p>
+                </div>
+            </section>
+
+            <!-- ===== EVIDENCE VIEW ===== -->
+            <section id="evidenceView" class="view">
+                <div class="view-header">
+                    <h2>Evidence Vault</h2>
+                    <button class="btn btn-sm btn-outline" id="exportEvidenceBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                        Export All
+                    </button>
+                </div>
+                <div class="evidence-grid" id="evidenceGrid">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        <p>No evidence captured yet</p>
+                        <span>Capture screenshots during scans to save evidence</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- ===== BOTTOM NAVIGATION ===== -->
+        <nav class="bottom-nav" id="bottomNav">
+            <button class="nav-tab active" data-view="scannerView" id="tabScanner">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                <span>Scan</span>
+            </button>
+            <button class="nav-tab" data-view="historyView" id="tabHistory">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>History</span>
+            </button>
+            <button class="nav-tab" data-view="contactsView" id="tabContacts">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                <span>Contacts</span>
+            </button>
+            <button class="nav-tab" data-view="evidenceView" id="tabEvidence">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                <span>Evidence</span>
+            </button>
+        </nav>
+
+        <!-- ===== SOS MODAL ===== -->
+        <div class="modal-overlay" id="sosModal">
+            <div class="modal sos-modal">
+                <div class="sos-pulse-ring"></div>
+                <div class="sos-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="48" height="48"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <h2>Emergency SOS</h2>
+                <p>This will trigger a loud alarm and send your location to emergency contacts.</p>
+                <div class="sos-countdown" id="sosCountdown">
+                    <span id="sosTimer">5</span>
+                </div>
+                <div class="sos-actions">
+                    <button class="btn btn-danger btn-lg btn-block" id="confirmSOS">
+                        ACTIVATE SOS NOW
+                    </button>
+                    <button class="btn btn-ghost btn-block" id="cancelSOS">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== ALERT MODAL ===== -->
+        <div class="modal-overlay" id="alertModal">
+            <div class="modal alert-modal">
+                <div class="alert-icon warning">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="40" height="40"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <h2 id="alertTitle">Detection Alert</h2>
+                <p id="alertMessage">A potential hidden camera has been detected in the area.</p>
+                <div class="alert-details" id="alertDetails"></div>
+                <div class="alert-actions">
+                    <button class="btn btn-primary btn-block" id="alertCapture">Capture Evidence</button>
+                    <button class="btn btn-danger btn-block" id="alertSOS">Trigger SOS</button>
+                    <button class="btn btn-ghost btn-block" id="alertDismiss">Dismiss</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SETTINGS MODAL ===== -->
+        <div class="modal-overlay" id="settingsModal">
+            <div class="modal settings-modal">
+                <div class="modal-header">
+                    <h2>Settings</h2>
+                    <button class="btn-icon" id="closeSettings">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+                <div class="settings-body">
+                    <div class="settings-group">
+                        <h3>Detection</h3>
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <span class="setting-name">Sensitivity</span>
+                                <span class="setting-desc">Higher values detect more but may include false positives</span>
+                            </div>
+                            <input type="range" min="1" max="10" value="7" class="range-slider" id="sensitivitySlider">
+                            <span class="range-value" id="sensitivityValue">7</span>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <span class="setting-name">AI Detection</span>
+                                <span class="setting-desc">Use TensorFlow.js for enhanced object detection</span>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="aiToggle" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <span class="setting-name">Reflection Analysis</span>
+                                <span class="setting-desc">Detect IR and optical reflections from camera lenses</span>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="reflectionToggle" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="settings-group">
+                        <h3>Alerts</h3>
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <span class="setting-name">Sound Alerts</span>
+                                <span class="setting-desc">Play notification sound on detection</span>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="soundToggle" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <span class="setting-name">Vibration</span>
+                                <span class="setting-desc">Vibrate device on detection</span>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="vibrationToggle" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <span class="setting-name">Auto-Capture</span>
+                                <span class="setting-desc">Automatically save evidence on threat detection</span>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="autoCaptureToggle">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="settings-group">
+                        <h3>Camera</h3>
+                        <div class="setting-item">
+                            <div class="setting-info">
+                                <span class="setting-name">Camera Source</span>
+                                <span class="setting-desc">Select which camera to use for scanning</span>
+                            </div>
+                            <select class="select-input" id="cameraSelect">
+                                <option value="environment">Back Camera</option>
+                                <option value="user">Front Camera</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="settings-group">
+                        <h3>About</h3>
+                        <div class="about-info">
+                            <p><strong>SafeScan</strong> v1.0.0</p>
+                            <p>AI-Powered Hidden Camera Detector</p>
+                            <p class="text-muted">Built for safety. Built with care.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== ADD CONTACT MODAL ===== -->
+        <div class="modal-overlay" id="addContactModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2>Add Emergency Contact</h2>
+                    <button class="btn-icon" id="closeAddContact">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+                <form class="contact-form" id="contactForm">
+                    <div class="form-group">
+                        <label for="contactName">Name</label>
+                        <input type="text" id="contactName" placeholder="e.g. Mom, Friend, Police" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="contactPhone">Phone Number</label>
+                        <input type="tel" id="contactPhone" placeholder="+1 234 567 8901" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="contactRelation">Relationship</label>
+                        <select id="contactRelation" class="select-input">
+                            <option value="family">Family</option>
+                            <option value="friend">Friend</option>
+                            <option value="emergency">Emergency Service</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Save Contact</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- ===== TOAST CONTAINER ===== -->
+        <div class="toast-container" id="toastContainer"></div>
+
+    </div><!-- /app -->
+
+    <script src="script.js"></script>
+</body>
+</html>
